@@ -16,6 +16,7 @@ def distances_between(mesh_a, mesh_b):
 
 
 def shape_error(original, simplified):
+    o3d.utility.random.seed(0)
     lost_detail = distances_between(original, simplified)
     added_junk = distances_between(simplified, original)
     size = np.linalg.norm(original.get_axis_aligned_bounding_box().get_extent())

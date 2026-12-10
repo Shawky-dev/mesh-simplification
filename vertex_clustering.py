@@ -20,4 +20,4 @@ def simplify(mesh, level):
             best_mesh = result
             best_miss = miss
 
-    return best_mesh
+    return best_mesh.remove_unreferenced_vertices()
