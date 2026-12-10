@@ -1,0 +1,160 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{url}
+\graphicspath{{../Results/}{./}}
+\renewcommand{\dbltopfraction}{0.85}
+
+\begin{document}
+
+\title{Comparing Three Mesh Simplification Methods\\for Real-Time Rendering}
+
+\author{\IEEEauthorblockN{Ahmed Mohamed Shawky}
+\IEEEauthorblockA{Student ID: 221004411\\
+Multimedia \& Virtual Reality, 2026--2027\\
+Prof.\ Omar Fahmy}}
+
+\maketitle
+
+\begin{abstract}
+3D scans usually have many more triangles than a real-time scene can handle. In this project I compared three well known simplification methods (quadric error decimation, vertex clustering and vertex decimation) on three Stanford scans, keeping 50\%, 25\%, 10\% and 5\% of the triangles. Vertex clustering does not take a triangle count, only a grid cell size, so I wrote a binary search over the cell size to make all methods hit the same counts. For every result I measured the shape error (Chamfer and Hausdorff distance), the file size, how long the simplification took and the frame time. Quadric decimation had the lowest average error on every model and level, and at 5\% it was 1.7 to 3.9 times better than the other two. Frame time and file size went down with the triangle count no matter which method was used. At 5\% the Dragon draws about 15 times faster.
+\end{abstract}
+
+\begin{IEEEkeywords}
+mesh simplification, level of detail, quadric error metric, vertex clustering, Hausdorff distance
+\end{IEEEkeywords}
+
+\section{Introduction}
+A real-time application has to draw a frame every few milliseconds, and more triangles means a slower frame. Scanned models can easily have hundreds of thousands of triangles, so games and VR apps use lighter versions of them, especially for objects that are far from the camera. Removing triangles will always change the shape a bit, and each method changes it in its own way.
+
+The question I wanted to answer is which method keeps the shape closest to the original for the same number of triangles, and how much rendering time and storage we actually save. To do that I built a benchmark that runs the three methods at the same triangle counts on three models. I also measured the error in both directions (original to simplified and back), divided by the model size so the models can be compared. Finally I made a small interactive app where you can open any model, pick a method and a level, and see the before and after side by side.
+
+\section{Related Work}
+The lecture slides in~\cite{slides} give a simple overview of the main ways to simplify a mesh. Vertex clustering puts a grid over the model and merges all the vertices in each cell into one. This is fast, but the grid has no idea where the details are. Vertex decimation removes vertices in areas that are almost flat and fills the hole with new triangles. Quadric error decimation, from Garland and Heckbert~\cite{garland97}, collapses edges one at a time and always picks the one with the smallest error. The error comes from a $4\times4$ matrix $Q$ stored for each vertex. For a point $v = [x, y, z, 1]^T$ the error is
+\begin{equation}
+\Delta(v) = v^T Q\, v,
+\end{equation}
+which is the sum of squared distances from $v$ to the planes of the triangles around it. When two vertices merge, their matrices are added.
+
+I used Open3D~\cite{open3d} for quadric decimation, vertex clustering and the distance queries, and PyVista's \texttt{decimate\_pro}~\cite{pyvista} for vertex decimation. To measure the error I used the Hausdorff distance~\cite{hausdorff}, which is the largest distance from a point on one shape to the closest point on the other, together with its average version, the Chamfer distance.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{grid_bunny.png}
+\caption{The Bunny simplified by each method at each level.}
+\label{fig:grid}
+\end{figure*}
+
+\section{Methodology and Implementation}
+
+\subsection{Code structure}
+Everything is written in Python 3.12. Each method is in its own file and has the same function, \texttt{simplify(mesh, level)}, where \texttt{level} is the fraction of triangles to keep. The other files handle the error measurement, the rendering (frame time and screenshots), the benchmark, which runs every combination and saves a CSV file, and the charts. The app uses Open3D's GUI and does the simplification in a background thread so the window does not freeze while it works.
+
+\subsection{Matching the triangle counts}
+Quadric and vertex decimation accept a target count directly. Vertex clustering only accepts a cell size $s$, and bigger cells give fewer triangles. I use a binary search~\cite{gfg} for $s$, between $0$ and the longest side of the bounding box. Each step tries the middle value: if too many triangles are left, the lower bound moves up, otherwise the upper bound moves down. After 20 steps the range is about a million times smaller. The triangle count does not always change smoothly with $s$, so I keep the closest result I saw instead of the last one. In the end every result was within 0.1\% of its target.
+
+Quadric and clustering also leave behind vertices that no triangle uses. I delete them before saving, otherwise they make the files bigger for no reason.
+
+\subsection{Shape error}
+I sample $N = 100{,}000$ points on surface $A$ and find each point's exact distance to the triangles of surface $B$ using Open3D's ray casting scene, then I do the same from $B$ to $A$. Going from the original to the simplified mesh catches detail that was lost, and the other way catches anything extra that got added. If $d$ is the diagonal of the original's bounding box,
+\begin{align}
+C &= \frac{\overline{D}_{A\to B} + \overline{D}_{B\to A}}{2d},\\
+H &= \frac{\max(D_{A\to B} \cup D_{B\to A})}{d},
+\end{align}
+where $C$ is the Chamfer distance and $H$ is the Hausdorff distance, both given as a percentage of $d$. I fixed the random seed so the numbers come out the same every run, and as a sanity check a mesh compared with itself gives $C = 0$.
+
+\subsection{Performance}
+The simplification time is how long one call takes. For clustering this includes the whole search. File size is for a binary PLY file. For the frame time I draw 16 copies of the mesh in a $4\times4$ grid with OpenGL, average 60 frames, do that three times and take the median. Vertical sync is turned off, because otherwise every frame waited for the screen's 120\,Hz refresh and the times were stuck at 8.33\,ms.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{chamfer.png}
+\caption{Average shape error (Chamfer distance, log scale) against the fraction of triangles kept.}
+\label{fig:chamfer}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{frame_time.png}
+\caption{Frame time for 16 copies of each mesh. The dashed line is the original model.}
+\label{fig:frame}
+\end{figure*}
+
+\section{Results and Discussion}
+
+\subsection{Setup}
+I used the Stanford Bunny (69,451 triangles), Armadillo (345,944) and Dragon (871,414)~\cite{stanford}. That gives 36 simplified meshes, plus the three originals to compare against. Everything ran on my laptop, an AMD Ryzen 5 5600H with 13\,GB of RAM, and the frame times are from its integrated Radeon GPU. Table~\ref{tab:results} shows the results at 5\%.
+
+\begin{table}[t]
+\caption{Results at 5\% of the original triangles}
+\label{tab:results}
+\centering
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{llrrrrr}
+\toprule
+Model & Method & $C$ (\%) & $H$ (\%) & Time (s) & KB & ms \\
+\midrule
+Bunny & Original & 0 & 0 & n/a & 1724 & 3.70 \\
+ & Quadric & \textbf{0.062} & \textbf{0.38} & 0.32 & 86 & 0.45 \\
+ & Clustering & 0.157 & 1.60 & 0.17 & 85 & 0.59 \\
+ & Decimation & 0.105 & 1.42 & 0.22 & 87 & 0.44 \\
+\midrule
+Armadillo & Original & 0 & 0 & n/a & 8446 & 15.88 \\
+ & Quadric & \textbf{0.016} & \textbf{0.16} & 2.84 & 423 & 1.36 \\
+ & Clustering & 0.063 & 0.73 & 1.09 & 418 & 1.47 \\
+ & Decimation & 0.049 & 0.82 & 1.89 & 423 & 1.32 \\
+\midrule
+Dragon & Original & 0 & 0 & n/a & 21320 & 36.36 \\
+ & Quadric & \textbf{0.012} & 0.96 & 6.80 & 1065 & 2.42 \\
+ & Clustering & 0.033 & \textbf{0.84} & 2.67 & 1051 & 2.85 \\
+ & Decimation & 0.037 & 0.93 & 4.88 & 1075 & 2.41 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Shape error}
+Fig.~\ref{fig:chamfer} shows the average error. Quadric decimation is the lowest on every model at every level. Vertex clustering is the worst on the Bunny and the Armadillo, because the grid cuts straight through thin parts like the ears. On the Dragon it is about the same as vertex decimation. You can see this in Fig.~\ref{fig:grid} too: at 10\% and 5\% the clustering ears look blocky and decimation has visible flat patches, while quadric still looks like the original.
+
+The Hausdorff numbers were confusing at first. On the Dragon they jump to about 0.96\% for several results even though Chamfer stays small. I tracked it down to a single sample point out of 100,000. The Dragon scan is actually 151 separate pieces, and many of them are single stray triangles left over from scanning. When a method removes one of those, that one point decides the maximum.
+
+\subsection{Rendering, file size and time}
+I expected frame time to depend on the method, but in Fig.~\ref{fig:frame} the three lines almost sit on top of each other. Frame time just follows the triangle count, since the GPU only cares how many triangles it draws. For the Dragon it goes from 36.4\,ms (27\,fps) down to about 2.4\,ms (over 400\,fps) at 5\%. File size drops the same way, from 21.3\,MB to about 1.1\,MB.
+
+Simplification time is where the methods differ. Quadric gets slower the more it removes, and it was the slowest at 5\%. Clustering was the fastest on the bigger models at low levels even though it runs 20 times inside the search, because bigger cells mean fewer vertices to merge.
+
+\section{Limitations and Conclusion}
+\label{sec:limits}
+Hausdorff distance reacts badly to outliers like the stray scan pieces, so I mostly rely on Chamfer. The simplification times are from one run each, so the small ones are noisy, and all frame times come from one integrated GPU. The distance metrics also ignore shading and normals, so a mesh can get a good score and still look faceted. Below about 0.1\% of the triangles the methods can no longer reach the same counts, so I did not compare them there.
+
+Overall, quadric error decimation kept the shape best at every level. Vertex decimation was second on most models, and vertex clustering was the fastest to run but the least accurate. For the same triangle count all three gave the same speedup and the same file size, so the method only changes how good the result looks. If I continued this, I would repeat the simplification timings, add an error based on normals and try a dedicated GPU.
+
+\section*{Acknowledgment}
+I used Claude Code (Anthropic) as an AI programming assistant while writing the code and drafting this report. I reviewed and tested all the code and results myself.
+
+\begin{thebibliography}{9}
+
+\bibitem{garland97}
+M.~Garland and P.~S. Heckbert, ``Surface simplification using quadric error metrics,'' in \emph{Proc. SIGGRAPH '97}, 1997, pp.~209--216. [Online]. Available: \url{https://www.cs.princeton.edu/courses/archive/fall06/cos526/papers/garland97.pdf}
+
+\bibitem{slides}
+Princeton University, ``Mesh simplification,'' COS 526 lecture slides, Fall 2006. [Online]. Available: \url{https://www.cs.princeton.edu/courses/archive/fall06/cos526/lectures/simplification.pdf}
+
+\bibitem{open3d}
+Open3D, ``Mesh,'' Open3D documentation. [Online]. Available: \url{https://www.open3d.org/docs/latest/tutorial/geometry/mesh.html}
+
+\bibitem{pyvista}
+PyVista, ``pyvista.PolyDataFilters.decimate\_pro,'' PyVista documentation. [Online]. Available: \url{https://docs.pyvista.org/api/core/_autosummary/pyvista.PolyDataFilters.decimate_pro.html}
+
+\bibitem{gfg}
+GeeksforGeeks, ``Binary search algorithm.'' [Online]. Available: \url{https://www.geeksforgeeks.org/binary-search/}
+
+\bibitem{hausdorff}
+Wikipedia, ``Hausdorff distance.'' [Online]. Available: \url{https://en.wikipedia.org/wiki/Hausdorff_distance}
+
+\bibitem{stanford}
+Stanford Computer Graphics Laboratory, ``The Stanford 3D Scanning Repository.'' [Online]. Available: \url{https://graphics.stanford.edu/data/3Dscanrep/}
+
+\end{thebibliography}
+
+\end{document}
