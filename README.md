@@ -1,5 +1,7 @@
 # Mesh simplification comparison
 
+Code on GitHub: https://github.com/Shawky-dev/mesh-simplification
+
 This project simplifies three Stanford scans (Bunny, Armadillo, Dragon) with three methods and compares how well each keeps the shape. It's for Topic 14, "3D Mesh Optimization for Real-Time Rendering".
 
 The methods are quadric error decimation and vertex clustering from Open3D, and vertex decimation from PyVista/VTK. Each one runs at 50%, 25%, 10% and 5% of the original triangles. Vertex clustering only takes a grid cell size, so `vertex_clustering.py` binary searches the cell size until the triangle count matches the target. That way all three are compared at the same counts.
