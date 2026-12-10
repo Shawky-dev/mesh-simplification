@@ -39,8 +39,6 @@ curl -L -o data/dragon_recon.tar.gz https://graphics.stanford.edu/pub/3Dscanrep/
 tar -xzf data/dragon_recon.tar.gz -C data
 ```
 
-In the submission zip the Dragon is already in `Assets/dragon_recon/`. Copy that folder into `Source_Code/data/` instead of downloading it.
-
 ## Running the app
 
 ```

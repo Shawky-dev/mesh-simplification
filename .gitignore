@@ -3,3 +3,4 @@ __pycache__/
 Results/meshes/
 Demo.mp4
 Submission.zip
+.playwright-mcp/
