@@ -1,4 +1,5 @@
 import os
+import statistics
 import time
 import open3d as o3d
 
@@ -6,6 +7,7 @@ os.environ["vblank_mode"] = "0"
 
 GRID = 4
 FRAMES = 60
+REPEATS = 3
 
 
 def open_window(meshes):
@@ -36,15 +38,17 @@ def frame_time(mesh):
         window.poll_events()
         window.update_renderer()
 
-    start = time.perf_counter()
-    for _ in range(FRAMES):
-        camera.rotate(5, 0)
-        window.poll_events()
-        window.update_renderer()
-    milliseconds = (time.perf_counter() - start) / FRAMES * 1000
+    measurements = []
+    for _ in range(REPEATS):
+        start = time.perf_counter()
+        for _ in range(FRAMES):
+            camera.rotate(5, 0)
+            window.poll_events()
+            window.update_renderer()
+        measurements.append((time.perf_counter() - start) / FRAMES * 1000)
 
     window.destroy_window()
-    return milliseconds
+    return statistics.median(measurements)
 
 
 def screenshot(mesh, path):
