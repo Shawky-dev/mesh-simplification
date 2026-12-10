@@ -8,8 +8,13 @@ import metrics
 import models
 import quadric
 import vertex_clustering
+import vertex_decimation
 
-METHODS = {"Quadric": quadric.simplify, "Vertex clustering": vertex_clustering.simplify}
+METHODS = {
+    "Quadric": quadric.simplify,
+    "Vertex clustering": vertex_clustering.simplify,
+    "Vertex decimation": vertex_decimation.simplify,
+}
 DISPLAY_MODES = ["Surface", "Surface + edges", "Edges only"]
 
 app = gui.Application.instance
