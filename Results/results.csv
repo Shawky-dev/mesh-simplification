@@ -1,0 +1,40 @@
+name,model,method,level,triangles,file_kb,seconds,chamfer_percent,hausdorff_percent,frame_ms
+bunny_original_100,bunny,Original,1.0,69451,1724.4,0.0,0.0,0.00016,3.55
+bunny_quadric_50,bunny,Quadric,0.5,34724,849.9,0.192,0.00452,0.04055,2.1
+bunny_quadric_25,bunny,Quadric,0.25,17362,425.8,0.256,0.01218,0.09442,1.22
+bunny_quadric_10,bunny,Quadric,0.1,6945,170.8,0.304,0.03182,0.21253,0.67
+bunny_quadric_5,bunny,Quadric,0.05,3471,85.5,0.315,0.0623,0.38288,0.45
+bunny_vertex_clustering_50,bunny,Vertex clustering,0.5,34722,849.0,0.294,0.01377,0.26865,2.76
+bunny_vertex_clustering_25,bunny,Vertex clustering,0.25,17360,424.6,0.226,0.03234,0.48042,1.66
+bunny_vertex_clustering_10,bunny,Vertex clustering,0.1,6947,169.3,0.192,0.084,1.18788,0.89
+bunny_vertex_clustering_5,bunny,Vertex clustering,0.05,3473,84.5,0.177,0.15654,1.59851,0.57
+bunny_vertex_decimation_50,bunny,Vertex decimation,0.5,34725,850.2,0.16,0.01093,0.29104,2.03
+bunny_vertex_decimation_25,bunny,Vertex decimation,0.25,17362,426.0,0.19,0.02438,0.38986,1.46
+bunny_vertex_decimation_10,bunny,Vertex decimation,0.1,6945,171.4,0.232,0.05754,0.85047,0.67
+bunny_vertex_decimation_5,bunny,Vertex decimation,0.05,3472,86.5,0.247,0.1049,1.41699,0.44
+armadillo_original_100,armadillo,Original,1.0,345944,8446.1,0.0,0.0,0.0,15.46
+armadillo_quadric_50,armadillo,Quadric,0.5,172972,4223.2,1.543,0.00179,0.01752,8.6
+armadillo_quadric_25,armadillo,Quadric,0.25,86486,2111.7,2.159,0.00388,0.03071,5.01
+armadillo_quadric_10,armadillo,Quadric,0.1,34594,844.8,2.612,0.00863,0.1004,2.42
+armadillo_quadric_5,armadillo,Quadric,0.05,17296,422.5,2.918,0.01619,0.15574,3.39
+armadillo_vertex_clustering_50,armadillo,Vertex clustering,0.5,172827,4218.8,3.813,0.00663,0.12558,10.71
+armadillo_vertex_clustering_25,armadillo,Vertex clustering,0.25,86488,2106.9,2.587,0.01587,0.21369,5.88
+armadillo_vertex_clustering_10,armadillo,Vertex clustering,0.1,34607,840.7,1.6,0.03634,0.38295,2.91
+armadillo_vertex_clustering_5,armadillo,Vertex clustering,0.05,17299,417.5,1.37,0.06261,0.7253,1.59
+armadillo_vertex_decimation_50,armadillo,Vertex decimation,0.5,172972,4223.2,1.569,0.00544,0.16781,9.39
+armadillo_vertex_decimation_25,armadillo,Vertex decimation,0.25,86486,2111.7,1.942,0.01266,0.22809,4.89
+armadillo_vertex_decimation_10,armadillo,Vertex decimation,0.1,34594,844.8,2.125,0.02835,0.4731,2.46
+armadillo_vertex_decimation_5,armadillo,Vertex decimation,0.05,17296,422.5,2.154,0.04898,0.81824,1.33
+dragon_original_100,dragon,Original,1.0,871414,21320.4,0.0,0.0,1e-05,35.41
+dragon_quadric_50,dragon,Quadric,0.5,435707,10653.9,3.946,0.00051,0.00889,19.72
+dragon_quadric_25,dragon,Quadric,0.25,217853,5327.7,5.346,0.00196,0.07771,10.99
+dragon_quadric_10,dragon,Quadric,0.1,87141,2130.3,6.46,0.00577,0.95955,4.25
+dragon_quadric_5,dragon,Quadric,0.05,43569,1064.7,6.845,0.01159,0.95907,2.37
+dragon_vertex_clustering_50,dragon,Vertex clustering,0.5,435650,10624.7,8.41,0.00175,0.0929,19.26
+dragon_vertex_clustering_25,dragon,Vertex clustering,0.25,217920,5297.0,4.269,0.00582,0.97291,10.63
+dragon_vertex_clustering_10,dragon,Vertex clustering,0.1,87119,2108.4,3.211,0.0169,0.9891,5.31
+dragon_vertex_clustering_5,dragon,Vertex clustering,0.05,43569,1051.1,2.694,0.03278,0.83793,2.96
+dragon_vertex_decimation_50,dragon,Vertex decimation,0.5,435706,10673.8,2.788,0.0024,0.134,18.15
+dragon_vertex_decimation_25,dragon,Vertex decimation,0.25,217853,5348.6,4.33,0.00611,0.17943,9.81
+dragon_vertex_decimation_10,dragon,Vertex decimation,0.1,87141,2148.9,4.737,0.01655,0.27555,4.45
+dragon_vertex_decimation_5,dragon,Vertex decimation,0.05,43570,1074.8,4.861,0.03745,0.93162,2.34
