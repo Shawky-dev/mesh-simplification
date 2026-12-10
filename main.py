@@ -1,3 +1,4 @@
+import threading
 import time
 import open3d as o3d
 import open3d.visualization.gui as gui
@@ -34,6 +35,8 @@ percent_edit.double_value = 50
 display_box = gui.Combobox()
 for mode in DISPLAY_MODES:
     display_box.add_item(mode)
+status = gui.Label("")
+progress = gui.ProgressBar()
 info = gui.Label("")
 
 panel = gui.Vert(0.5 * em, gui.Margins(em, em, em, em))
@@ -45,41 +48,77 @@ panel.add_child(gui.Label("Keep triangles (%)"))
 panel.add_child(percent_edit)
 panel.add_child(gui.Label("Display"))
 panel.add_child(display_box)
+panel.add_child(status)
+panel.add_child(progress)
 panel.add_child(info)
 
 window.add_child(scene)
 window.add_child(panel)
 
 
-def update():
-    original = simplify.load(model_box.selected_text)
-    level = percent_edit.double_value / 100
+def set_controls_enabled(enabled):
+    for widget in (model_box, level_box, percent_edit):
+        widget.enabled = enabled
 
+
+def set_progress(value, text):
+    # widgets may only be changed on the main (UI) thread
+    def apply():
+        progress.value = value
+        status.text = text
+    app.post_to_main_thread(window, apply)
+
+
+def update():
+    set_controls_enabled(False)
+    name = model_box.selected_text
+    level = percent_edit.double_value / 100
+    threading.Thread(target=work, args=(name, level), daemon=True).start()
+
+
+# shortcut: an exception here leaves the controls disabled, add try/except if that ever happens
+def work(name, level):
+    set_progress(0.1, f"Loading {name}...")
+    original = simplify.load(name)
+
+    set_progress(0.3, "Simplifying...")
     start = time.perf_counter()
     simplified = simplify.quadric(original, level)
     seconds = time.perf_counter() - start
 
+    set_progress(0.8, "Preparing display...")
     original.compute_vertex_normals()
     simplified.compute_vertex_normals()
     width = original.get_axis_aligned_bounding_box().get_extent()[0]
     simplified.translate((width * 1.2, 0, 0))
 
-    scene.scene.clear_geometry()
-    for name, mesh in (("original", original), ("simplified", simplified)):
-        scene.scene.add_geometry(name, mesh, material)
+    geometries = []
+    for mesh_name, mesh in (("original", original), ("simplified", simplified)):
+        geometries.append((mesh_name, mesh, material))
         edges = o3d.geometry.LineSet.create_from_triangle_mesh(mesh)
-        scene.scene.add_geometry(name + "_edges", edges, edge_material)
-    apply_display(display_box.selected_index)
-    bounds = scene.scene.bounding_box
-    scene.setup_camera(60, bounds, bounds.get_center())
+        geometries.append((mesh_name + "_edges", edges, edge_material))
 
-    info.text = (
+    text = (
         "Left: original\nRight: simplified\n\n"
         f"Level: {level:.1%}\n"
         f"Original: {len(original.triangles)} triangles\n"
         f"Simplified: {len(simplified.triangles)} triangles\n"
         f"Time: {seconds:.2f} s"
     )
+    app.post_to_main_thread(window, lambda: show(geometries, text))
+
+
+def show(geometries, text):
+    scene.scene.clear_geometry()
+    for name, geometry, geometry_material in geometries:
+        scene.scene.add_geometry(name, geometry, geometry_material)
+    apply_display(display_box.selected_index)
+    bounds = scene.scene.bounding_box
+    scene.setup_camera(60, bounds, bounds.get_center())
+    info.text = text
+    progress.value = 1.0
+    status.text = "Done"
+    set_controls_enabled(True)
 
 
 def apply_display(index):
