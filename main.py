@@ -1,8 +1,10 @@
 import threading
 import time
+import traceback
 import open3d as o3d
 import open3d.visualization.gui as gui
 import open3d.visualization.rendering as rendering
+import metrics
 import models
 import quadric
 import vertex_clustering
@@ -15,7 +17,6 @@ app.initialize()
 window = app.create_window("Mesh Simplification", 1280, 720)
 em = window.theme.font_size
 
-# 3D view
 scene = gui.SceneWidget()
 scene.scene = rendering.Open3DScene(window.renderer)
 material = rendering.MaterialRecord()
@@ -23,9 +24,8 @@ material.shader = "defaultLit"
 edge_material = rendering.MaterialRecord()
 edge_material.shader = "unlitLine"
 edge_material.line_width = 1.5
-edge_material.base_color = (0, 0, 0, 1)  # black, fully opaque
+edge_material.base_color = (0, 0, 0, 1)
 
-# Side panel
 model_box = gui.Combobox()
 for name in models.MODELS:
     model_box.add_item(name)
@@ -36,7 +36,6 @@ level_box = gui.Combobox()
 for level in models.LEVELS:
     level_box.add_item(f"{level:.0%}")
 percent_edit = gui.NumberEdit(gui.NumberEdit.DOUBLE)
-percent_edit.set_limits(1, 100)
 percent_edit.double_value = 50
 display_box = gui.Combobox()
 for mode in DISPLAY_MODES:
@@ -70,7 +69,6 @@ def set_controls_enabled(enabled):
 
 
 def set_progress(value, text):
-    # widgets may only be changed on the main (UI) thread
     def apply():
         progress.value = value
         status.text = text
@@ -81,11 +79,27 @@ def update():
     set_controls_enabled(False)
     name = model_box.selected_text
     method = method_box.selected_text
-    level = percent_edit.double_value / 100
-    threading.Thread(target=work, args=(name, method, level), daemon=True).start()
+    percent = min(max(percent_edit.double_value, 0.01), 100)
+    percent_edit.double_value = percent
+    level = percent / 100
+    threading.Thread(target=run_safely, args=(name, method, level), daemon=True).start()
 
 
-# shortcut: an exception here leaves the controls disabled, add try/except if that ever happens
+def run_safely(name, method, level):
+    try:
+        work(name, method, level)
+    except Exception as error:
+        traceback.print_exc()
+        message = f"Error: {error}"
+        app.post_to_main_thread(window, lambda: show_error(message))
+
+
+def show_error(message):
+    status.text = message
+    progress.value = 0
+    set_controls_enabled(True)
+
+
 def work(name, method, level):
     set_progress(0.1, f"Loading {name}...")
     original = models.load(name)
@@ -94,6 +108,9 @@ def work(name, method, level):
     start = time.perf_counter()
     simplified = METHODS[method](original, level)
     seconds = time.perf_counter() - start
+
+    set_progress(0.6, "Measuring error...")
+    chamfer, hausdorff = metrics.shape_error(original, simplified)
 
     set_progress(0.8, "Preparing display...")
     original.compute_vertex_normals()
@@ -113,7 +130,9 @@ def work(name, method, level):
         f"Level: {level:.1%}\n"
         f"Original: {len(original.triangles)} triangles\n"
         f"Simplified: {len(simplified.triangles)} triangles\n"
-        f"Time: {seconds:.2f} s"
+        f"Time: {seconds:.2f} s\n"
+        f"Chamfer: {chamfer:.3%}\n"
+        f"Hausdorff: {hausdorff:.3%}"
     )
     app.post_to_main_thread(window, lambda: show(geometries, text))
 
@@ -132,8 +151,8 @@ def show(geometries, text):
 
 
 def apply_display(index):
-    show_surface = index != 2  # every mode except "Edges only"
-    show_edges = index != 0  # every mode except "Surface"
+    show_surface = index != 2
+    show_edges = index != 0
     for name in ("original", "simplified"):
         scene.scene.show_geometry(name, show_surface)
         scene.scene.show_geometry(name + "_edges", show_edges)
