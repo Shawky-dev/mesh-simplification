@@ -3,8 +3,11 @@ import time
 import open3d as o3d
 import open3d.visualization.gui as gui
 import open3d.visualization.rendering as rendering
-import simplify
+import models
+import quadric
+import vertex_clustering
 
+METHODS = {"Quadric": quadric.simplify, "Vertex clustering": vertex_clustering.simplify}
 DISPLAY_MODES = ["Surface", "Surface + edges", "Edges only"]
 
 app = gui.Application.instance
@@ -24,10 +27,13 @@ edge_material.base_color = (0, 0, 0, 1)  # black, fully opaque
 
 # Side panel
 model_box = gui.Combobox()
-for name in simplify.MODELS:
+for name in models.MODELS:
     model_box.add_item(name)
+method_box = gui.Combobox()
+for method in METHODS:
+    method_box.add_item(method)
 level_box = gui.Combobox()
-for level in simplify.LEVELS:
+for level in models.LEVELS:
     level_box.add_item(f"{level:.0%}")
 percent_edit = gui.NumberEdit(gui.NumberEdit.DOUBLE)
 percent_edit.set_limits(1, 100)
@@ -42,6 +48,8 @@ info = gui.Label("")
 panel = gui.Vert(0.5 * em, gui.Margins(em, em, em, em))
 panel.add_child(gui.Label("Model"))
 panel.add_child(model_box)
+panel.add_child(gui.Label("Method"))
+panel.add_child(method_box)
 panel.add_child(gui.Label("Preset"))
 panel.add_child(level_box)
 panel.add_child(gui.Label("Keep triangles (%)"))
@@ -57,7 +65,7 @@ window.add_child(panel)
 
 
 def set_controls_enabled(enabled):
-    for widget in (model_box, level_box, percent_edit):
+    for widget in (model_box, method_box, level_box, percent_edit):
         widget.enabled = enabled
 
 
@@ -72,18 +80,19 @@ def set_progress(value, text):
 def update():
     set_controls_enabled(False)
     name = model_box.selected_text
+    method = method_box.selected_text
     level = percent_edit.double_value / 100
-    threading.Thread(target=work, args=(name, level), daemon=True).start()
+    threading.Thread(target=work, args=(name, method, level), daemon=True).start()
 
 
 # shortcut: an exception here leaves the controls disabled, add try/except if that ever happens
-def work(name, level):
+def work(name, method, level):
     set_progress(0.1, f"Loading {name}...")
-    original = simplify.load(name)
+    original = models.load(name)
 
     set_progress(0.3, "Simplifying...")
     start = time.perf_counter()
-    simplified = simplify.quadric(original, level)
+    simplified = METHODS[method](original, level)
     seconds = time.perf_counter() - start
 
     set_progress(0.8, "Preparing display...")
@@ -100,6 +109,7 @@ def work(name, level):
 
     text = (
         "Left: original\nRight: simplified\n\n"
+        f"Method: {method}\n"
         f"Level: {level:.1%}\n"
         f"Original: {len(original.triangles)} triangles\n"
         f"Simplified: {len(simplified.triangles)} triangles\n"
@@ -130,7 +140,7 @@ def apply_display(index):
 
 
 def pick_preset(index):
-    percent_edit.double_value = simplify.LEVELS[index] * 100
+    percent_edit.double_value = models.LEVELS[index] * 100
     update()
 
 
@@ -142,6 +152,7 @@ def on_layout(context):
 
 
 model_box.set_on_selection_changed(lambda text, index: update())
+method_box.set_on_selection_changed(lambda text, index: update())
 level_box.set_on_selection_changed(lambda text, index: pick_preset(index))
 percent_edit.set_on_value_changed(lambda value: update())
 display_box.set_on_selection_changed(lambda text, index: apply_display(index))

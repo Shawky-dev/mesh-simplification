@@ -13,7 +13,3 @@ LEVELS = [0.50, 0.25, 0.10, 0.05]
 @functools.cache
 def load(name):
     return o3d.io.read_triangle_mesh(MODELS[name])
-
-
-def quadric(mesh, level):
-    return mesh.simplify_quadric_decimation(int(len(mesh.triangles) * level))
